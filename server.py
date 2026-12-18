@@ -5,8 +5,12 @@ import json
 import uuid
 from flask import Flask, request, jsonify, send_from_directory
 
-UPLOAD_DIR = "./uploads"
-TMP_DIR = "./tmp"  # Separate directory for temporary upload files
+# All paths are relative to this file, not to the directory the server is started
+# from: otherwise uploads land elsewhere and the startup cleanup would empty an
+# unrelated ./tmp directory
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")
+TMP_DIR = os.path.join(BASE_DIR, "tmp")  # Separate directory for temporary upload files
 PORT = 8080
 MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024  # 10GB max file size
 CHUNK_SIZE = 8192  # 8KB chunks for streaming
@@ -229,7 +233,7 @@ def handle_request():
     """Unified handler for all requests"""
     if request.method == 'GET':
         # Serve the main page
-        return send_from_directory('.', 'index.html')
+        return send_from_directory(BASE_DIR, 'index.html')
 
     elif request.method == 'POST':
         # Handle file upload (both small and large files)
@@ -329,10 +333,7 @@ def list_files():
 def favicon():
     """Serve the page icon. Only explicitly listed files are public: a catch-all
     route would expose server.py, .git/, uploads/ and in-progress files in tmp/."""
-    return send_from_directory('.', 'favicon.png')
-
-# Setup and run the server
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    return send_from_directory(BASE_DIR, 'favicon.png')
 
 def shutdown_server(signum=None, frame=None):
     print("\n✅ Server stopped.")
