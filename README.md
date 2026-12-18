@@ -1,6 +1,7 @@
-# File Upload Server
+# Folder Server
 
-Flask-based file upload server with streaming support for files up to 10GB.
+Drag-and-drop file and folder uploads over your LAN: a small Flask server that streams files up to 10GB
+to disk, with duplicate detection and rename/replace/merge/skip conflict handling.
 
 ## Requirements
 
