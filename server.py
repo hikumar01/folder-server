@@ -44,8 +44,8 @@ def add_security_headers(response):
     response.headers['X-Content-Type-Options'] = 'nosniff'
     # Prevent clickjacking
     response.headers['X-Frame-Options'] = 'DENY'
-    # Enable XSS protection in browsers
-    response.headers['X-XSS-Protection'] = '1; mode=block'
+    # Disable the legacy XSS auditor; it is removed from modern browsers and could be abused in old ones
+    response.headers['X-XSS-Protection'] = '0'
     # Ensure proper content type for JSON responses
     if response.content_type and 'application/json' in response.content_type:
         response.headers['Content-Type'] = 'application/json; charset=utf-8'
