@@ -153,9 +153,8 @@ def handle_file_upload(file, relative_path, strategy='rename'):
     except Exception as e:
         # Clean up temp file on failure
         try:
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
-        except:
+            os.remove(temp_path)
+        except OSError:
             pass  # Best effort cleanup
         print(f"[ERROR] Upload streaming failed for {relative_path}: {e}")
         raise
@@ -180,9 +179,9 @@ def handle_file_upload(file, relative_path, strategy='rename'):
         return {'status': 'skipped', 'path': relative_path, 'reason': 'user_skip'}, 200
 
     elif strategy in ('replace', 'merge'):
-        # For files, merge means replace (merge only applies to directories conceptually)
-        os.remove(filepath)
-        os.rename(temp_path, filepath)
+        # For files, merge means replace (merge only applies to directories conceptually).
+        # os.replace swaps atomically, so the old file is never lost if the move fails.
+        os.replace(temp_path, filepath)
         action = 'replaced' if strategy == 'replace' else 'merged'
         print(f"[{strategy.upper()}] {relative_path}")
         return {'status': 'success', 'path': os.path.basename(filepath), 'action': action}, 200
@@ -248,7 +247,6 @@ def check_file_conflicts():
 
         paths_to_check = data['paths']  # List of relative file paths
         conflicts = []
-        uploads_abs = os.path.abspath(UPLOAD_DIR)
 
         for relative_path in paths_to_check:
             # Validate path
