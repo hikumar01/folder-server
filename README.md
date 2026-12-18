@@ -4,7 +4,7 @@ Flask-based file upload server with streaming support for files up to 10GB.
 
 ## Requirements
 
-- Python 3.6+
+- Python 3.9+ (Flask 3.1)
 
 ## Setup (First Time)
 
@@ -29,15 +29,21 @@ Or manually:
 python3 server.py
 ```
 
-Access at: `http://localhost:8080`
+Open `http://localhost:8080` here, or the LAN address printed at startup on another device.
+Files are saved to `uploads/` next to `server.py`, whatever directory you start it from.
+
+> **Security:** there is no authentication. The server listens on all interfaces (`0.0.0.0`),
+> so anyone on the network can upload files and list `uploads/`. Use it only on a trusted
+> network. It runs on Flask's development server, which is fine for personal use but not
+> meant for the internet.
 
 ## Features
 
-- Drag & drop file/folder upload (Chrome/Edge only)
-- Streams files in 8KB chunks (memory efficient)
+- Drag & drop file and folder upload
+- Streams uploads to disk in 8KB chunks (memory efficient)
 - Handles files up to 10GB
-- Automatic file versioning
-- Duplicate detection
+- Duplicate detection: identical files are skipped
+- Conflict handling: rename (`file (1).txt`), replace, merge folders or skip
 - 5 concurrent uploads
 
 ## Configuration
@@ -46,19 +52,26 @@ Edit `server.py`:
 ```python
 PORT = 8080                    # Server port
 MAX_FILE_SIZE = 10 * 1024**3   # 10GB max
-UPLOAD_DIR = "./uploads"        # Upload location
+UPLOAD_DIR = os.path.join(BASE_DIR, "uploads")  # Upload location
 ```
 
 ## Browser Support
 
-- ✅ Chrome, Edge, Brave - Full support (folder upload)
-- ⚠️ Firefox, Safari - Single files only (no folder upload)
+Folder drag & drop uses `webkitGetAsEntry`, available in current Chrome, Edge, Firefox and Safari.
+Browsers without it fall back to single-file upload.
 
 ## API
 
 ### Upload File
 ```bash
-curl -X POST -F "file=@myfile.txt" http://localhost:8080/
+curl -X POST -F "file=@myfile.txt" -F "path=docs/myfile.txt" -F "strategy=rename" http://localhost:8080/
+```
+`path` is the destination inside `uploads/` (defaults to the file name). `strategy` is used when
+the file already exists: `rename` (default), `replace`, `merge` or `skip`.
+
+### Check for Conflicts
+```bash
+curl -X POST -H "Content-Type: application/json" -d '{"paths": ["docs/myfile.txt"]}' http://localhost:8080/check-file-conflicts
 ```
 
 ### List Files
@@ -85,7 +98,9 @@ python3 -m venv venv && source venv/bin/activate && pip install -r requirements.
 
 ## Architecture
 
-Single Flask server on port 8080. Streams uploads in 8KB chunks to avoid loading large files into memory. Memory-efficient with ~8KB buffer (independent of file size).
+Single Flask app (`server.py`) serving one page (`index.html`). Only `index.html` and `favicon.png`
+are served as static files. Each upload is streamed in 8KB chunks to `tmp/<uuid>.tmp`, then moved
+into `uploads/`, so memory use does not grow with file size and partial uploads never appear there.
 
 ## License
 
