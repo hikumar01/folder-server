@@ -325,10 +325,11 @@ def list_files():
         # Return generic error to client
         return jsonify({'error': 'Failed to retrieve file list'}), 500
 
-@app.route('/<path:filename>')
-def serve_static(filename):
-    """Serve static files"""
-    return send_from_directory('.', filename)
+@app.route('/favicon.png')
+def favicon():
+    """Serve the page icon. Only explicitly listed files are public: a catch-all
+    route would expose server.py, .git/, uploads/ and in-progress files in tmp/."""
+    return send_from_directory('.', 'favicon.png')
 
 # Setup and run the server
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
