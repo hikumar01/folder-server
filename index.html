@@ -568,10 +568,12 @@
             const item = items[i];
             const isDir = item.path.endsWith("/");
             const row = document.createElement('tr');
-            row.innerHTML = `
-              <td>${item.path}</td>
-              <td>${isDir ? "" : formatBytes(item.size)}</td>
-            `;
+            // textContent: file names are data and must never be parsed as HTML
+            const nameCell = document.createElement('td');
+            nameCell.textContent = item.path;
+            const sizeCell = document.createElement('td');
+            sizeCell.textContent = isDir ? "" : formatBytes(item.size);
+            row.append(nameCell, sizeCell);
             fragment.appendChild(row);
           }
           table.appendChild(fragment);

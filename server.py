@@ -51,32 +51,6 @@ def add_security_headers(response):
         response.headers['Content-Type'] = 'application/json; charset=utf-8'
     return response
 
-def sanitize_for_output(text):
-    """
-    Sanitize text for safe output in JSON responses.
-    Prevents XSS by escaping HTML entities and removing control characters.
-    """
-    if not isinstance(text, str):
-        return text
-
-    # First, escape HTML entities to prevent XSS
-    # This escapes: < > & " ' to their HTML entity equivalents
-    sanitized = (text
-        .replace('&', '&amp;')   # Must be first!
-        .replace('<', '&lt;')
-        .replace('>', '&gt;')
-        .replace('"', '&quot;')
-        .replace("'", '&#x27;'))
-
-    # Remove control characters except newline, tab, carriage return
-    sanitized = ''.join(char for char in sanitized if ord(char) >= 32 or char in '\n\r\t')
-
-    # Limit length to prevent DoS
-    if len(sanitized) > 1000:
-        sanitized = sanitized[:1000]
-
-    return sanitized
-
 def validate_path(relative_path):
     """
     Validate and sanitize relative path for security.
@@ -191,19 +165,19 @@ def handle_file_upload(file, relative_path, strategy='rename'):
         # New file - no conflict
         os.rename(temp_path, filepath)
         print(f"[UPLOAD] {relative_path} (new file)")
-        return {'status': 'success', 'path': sanitize_for_output(os.path.basename(filepath)), 'action': 'new'}, 200
+        return {'status': 'success', 'path': os.path.basename(filepath), 'action': 'new'}, 200
 
     # File exists - check if identical first (fast path for duplicates)
     if files_are_identical(temp_path, filepath):
         os.remove(temp_path)
         print(f"[SKIP] {relative_path} (duplicate)")
-        return {'status': 'skipped', 'path': sanitize_for_output(relative_path), 'reason': 'identical'}, 200
+        return {'status': 'skipped', 'path': relative_path, 'reason': 'identical'}, 200
 
     # Handle based on strategy
     if strategy == 'skip':
         os.remove(temp_path)
         print(f"[SKIP] {relative_path} (user choice)")
-        return {'status': 'skipped', 'path': sanitize_for_output(relative_path), 'reason': 'user_skip'}, 200
+        return {'status': 'skipped', 'path': relative_path, 'reason': 'user_skip'}, 200
 
     elif strategy in ('replace', 'merge'):
         # For files, merge means replace (merge only applies to directories conceptually)
@@ -211,7 +185,7 @@ def handle_file_upload(file, relative_path, strategy='rename'):
         os.rename(temp_path, filepath)
         action = 'replaced' if strategy == 'replace' else 'merged'
         print(f"[{strategy.upper()}] {relative_path}")
-        return {'status': 'success', 'path': sanitize_for_output(os.path.basename(filepath)), 'action': action}, 200
+        return {'status': 'success', 'path': os.path.basename(filepath), 'action': action}, 200
 
     else:  # strategy == 'rename' (default)
         # Create versioned filename
@@ -226,7 +200,7 @@ def handle_file_upload(file, relative_path, strategy='rename'):
 
         os.rename(temp_path, versioned_filepath)
         print(f"[UPLOAD] {relative_path} → version ({version})")
-        return {'status': 'success', 'path': sanitize_for_output(os.path.basename(versioned_filepath)), 'action': 'renamed'}, 200
+        return {'status': 'success', 'path': os.path.basename(versioned_filepath), 'action': 'renamed'}, 200
 
 @app.route('/', methods=['GET', 'POST'])
 def handle_request():
@@ -285,7 +259,7 @@ def check_file_conflicts():
             # Check if file exists
             if os.path.exists(filepath) and os.path.isfile(filepath):
                 conflicts.append({
-                    'path': sanitize_for_output(relative_path),
+                    'path': relative_path,
                     'existingSize': os.path.getsize(filepath)
                 })
 
@@ -303,17 +277,15 @@ def list_files():
     try:
         for entry in os.listdir(uploads_abs):
             full_path = os.path.join(uploads_abs, entry)
-            # Sanitize entry names to prevent XSS
-            sanitized_entry = sanitize_for_output(entry)
 
             if os.path.isdir(full_path):
                 result.append({
-                    "path": sanitized_entry + "/",
+                    "path": entry + "/",
                     "size": 0
                 })
             elif os.path.isfile(full_path):
                 result.append({
-                    "path": sanitized_entry,
+                    "path": entry,
                     "size": os.path.getsize(full_path)
                 })
 
